@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Teana">
+  <meta name="theme-color" content="#1565c0">
+  <title>Teana Tracker</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f0f2f5;min-height:100vh;overscroll-behavior:none}
+
+    /* ── Header ── */
+    .header{background:linear-gradient(135deg,#1565c0,#1976d2);color:#fff;padding:14px 16px 12px;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+    .header-row{display:flex;justify-content:space-between;align-items:center}
+    .header h1{font-size:18px;font-weight:700}
+    .header .sub{font-size:12px;opacity:.75;margin-top:2px}
+    .header-right{display:flex;align-items:center;gap:8px}
+    .km-pill{background:rgba(255,255,255,.2);padding:5px 12px;border-radius:20px;font-size:13px;font-weight:700;white-space:nowrap}
+    .gear-btn{background:rgba(255,255,255,.15);border:none;color:#fff;width:34px;height:34px;border-radius:50%;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+
+    /* ── Nav ── */
+    .nav{display:flex;background:#fff;border-top:1px solid #e0e0e0;position:fixed;bottom:0;width:100%;z-index:100;box-shadow:0 -2px 10px rgba(0,0,0,.08)}
+    .nav-btn{flex:1;padding:9px 2px 11px;display:flex;flex-direction:column;align-items:center;gap:3px;border:none;background:none;cursor:pointer;color:#9e9e9e;font-size:10px;font-weight:500}
+    .nav-btn.active{color:#1565c0}
+    .nav-btn .ico{font-size:21px;line-height:1}
+
+    /* ── Pages ── */
+    .page{display:none;padding:14px 14px 86px}
+    .page.active{display:block}
+
+    /* ── Sub-tabs ── */
+    .sub-tabs{display:flex;background:#fff;border-radius:10px;padding:4px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.07)}
+    .sub-tab{flex:1;padding:9px;border:none;background:none;border-radius:7px;font-size:13px;font-weight:600;color:#9e9e9e;cursor:pointer;transition:all .2s}
+    .sub-tab.active{background:#1565c0;color:#fff;box-shadow:0 2px 6px rgba(21,101,192,.3)}
+    .sub-pane{display:none}
+    .sub-pane.active{display:block}
+
+    /* ── Cards ── */
+    .card{background:#fff;border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 1px 5px rgba(0,0,0,.07)}
+    .card-title{font-size:11px;font-weight:700;color:#9e9e9e;text-transform:uppercase;letter-spacing:.7px;margin-bottom:12px}
+
+    /* ── Quick stat cards ── */
+    .stat-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+    .stat-card{background:#fff;border-radius:12px;padding:12px 10px;text-align:center;box-shadow:0 1px 5px rgba(0,0,0,.07)}
+    .stat-val{font-size:17px;font-weight:800;color:#1565c0;line-height:1.2}
+    .stat-lbl{font-size:10px;color:#9e9e9e;margin-top:3px;font-weight:500}
+
+    /* ── Service status ── */
+    .svc-item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f5f5f5}
+    .svc-item:last-child{border-bottom:none}
+    .svc-name{font-size:13.5px;font-weight:500;color:#212121}
+    .svc-meta{font-size:11px;color:#9e9e9e;margin-top:2px}
+    .badge{padding:4px 10px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap}
+    .badge.ok{background:#e8f5e9;color:#2e7d32}
+    .badge.soon{background:#fff8e1;color:#e65100}
+    .badge.due{background:#ffebee;color:#b71c1c}
+
+    /* ── History entries ── */
+    .h-item{display:flex;align-items:center;padding:10px 0;border-bottom:1px solid #f5f5f5;gap:8px}
+    .h-item:last-child{border-bottom:none}
+    .h-info{flex:1;min-width:0}
+    .h-name{font-size:13.5px;font-weight:500;color:#212121;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .h-meta{font-size:11px;color:#9e9e9e;margin-top:2px}
+    .h-cost{font-size:13.5px;font-weight:700;color:#1565c0;white-space:nowrap}
+    .h-actions{display:flex;gap:4px;flex-shrink:0}
+    .icon-btn{background:none;border:none;cursor:pointer;padding:5px;border-radius:7px;font-size:16px;line-height:1}
+    .icon-btn:active{background:#f0f0f0}
+
+    /* ── Forms ── */
+    .form-group{margin-bottom:14px}
+    label{display:block;font-size:12px;font-weight:600;color:#616161;margin-bottom:5px}
+    input,select{width:100%;padding:12px 13px;border:1.5px solid #e0e0e0;border-radius:9px;font-size:16px;background:#fafafa;color:#212121;-webkit-appearance:none;transition:border-color .2s}
+    input:focus,select:focus{outline:none;border-color:#1565c0;background:#fff}
+    input[readonly]{background:#f5f5f5;color:#9e9e9e;border-color:#eee}
+    .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+    /* ── Buttons ── */
+    .btn{width:100%;padding:14px;border-radius:11px;font-size:15px;font-weight:700;border:none;cursor:pointer;transition:opacity .15s}
+    .btn:active{opacity:.8}
+    .btn-primary{background:linear-gradient(135deg,#1565c0,#1976d2);color:#fff;box-shadow:0 3px 10px rgba(21,101,192,.3)}
+    .btn-outline{background:#fff;color:#1565c0;border:1.5px solid #1565c0;font-size:14px;padding:11px}
+    .btn-danger{background:#ffebee;color:#c62828;border:none;font-size:14px;padding:11px}
+
+    /* ── Edit Modal ── */
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:none;align-items:flex-end}
+    .modal-overlay.open{display:flex}
+    .modal-sheet{background:#fff;border-radius:20px 20px 0 0;padding:20px 16px 36px;width:100%;max-height:90vh;overflow-y:auto}
+    .modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+    .modal-title{font-size:17px;font-weight:700;color:#212121}
+    .modal-close{background:none;border:none;font-size:22px;color:#9e9e9e;cursor:pointer;padding:0 4px}
+
+    /* ── Settings Overlay ── */
+    .settings-overlay{position:fixed;inset:0;background:#f0f2f5;z-index:150;display:none;flex-direction:column;overflow-y:auto}
+    .settings-overlay.open{display:flex}
+    .settings-header{background:linear-gradient(135deg,#1565c0,#1976d2);color:#fff;padding:16px 16px 14px;display:flex;align-items:center;gap:12px;position:sticky;top:0}
+    .settings-header h2{font-size:18px;font-weight:700}
+    .back-btn{background:none;border:none;color:#fff;font-size:22px;cursor:pointer;padding:0}
+    .setting-row{padding:13px 0;border-bottom:1px solid #f5f5f5}
+    .setting-row:last-child{border-bottom:none}
+    .setting-label{font-size:14px;font-weight:600;color:#212121}
+    .setting-desc{font-size:12px;color:#9e9e9e;margin-top:2px;word-break:break-all}
+
+    /* ── Stats ── */
+    .stats-section{margin-bottom:16px}
+    .bar-row{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+    .bar-label{font-size:12px;color:#616161;width:40px;text-align:right;flex-shrink:0}
+    .bar-track{flex:1;background:#f0f2f5;border-radius:6px;height:22px;overflow:hidden}
+    .bar-fill{height:100%;border-radius:6px;display:flex;align-items:center;padding-left:8px;font-size:11px;font-weight:700;color:#fff;transition:width .4s}
+    .bar-fill.fuel{background:linear-gradient(90deg,#1976d2,#42a5f5)}
+    .bar-fill.maint{background:linear-gradient(90deg,#388e3c,#66bb6a)}
+    .bar-fill.repair{background:linear-gradient(90deg,#e64a19,#ff7043)}
+    .bar-fill.total{background:linear-gradient(90deg,#1565c0,#1976d2)}
+    .cost-breakdown{display:flex;gap:8px;margin-top:4px}
+    .cost-item{flex:1;background:#f8f9fa;border-radius:8px;padding:10px 8px;text-align:center}
+    .cost-item-val{font-size:14px;font-weight:700;color:#212121}
+    .cost-item-lbl{font-size:10px;color:#9e9e9e;margin-top:2px}
+    .kml-pill{display:inline-flex;align-items:center;gap:4px;background:#e3f2fd;border-radius:20px;padding:5px 12px;font-size:13px;font-weight:700;color:#1565c0;margin-right:6px;margin-bottom:6px}
+
+    /* ── Setup screen ── */
+    #screenSetup{min-height:100vh;background:#f0f2f5;display:none}
+    .setup-header{background:linear-gradient(135deg,#1565c0,#1976d2);color:#fff;padding:24px 20px 20px}
+    .setup-header h1{font-size:24px;font-weight:800}
+    .setup-header p{font-size:13px;opacity:.8;margin-top:6px;line-height:1.5}
+    .step{display:flex;gap:12px;padding:11px 0;border-bottom:1px solid #f0f0f0}
+    .step:last-child{border-bottom:none}
+    .step-num{width:24px;height:24px;min-width:24px;background:#1565c0;color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;margin-top:2px}
+    .step-body{font-size:13px;color:#424242;line-height:1.6}
+    .step-body strong{color:#1565c0}
+    .mono{font-family:monospace;background:#e3f2fd;padding:1px 5px;border-radius:4px;font-size:12px;color:#0d47a1}
+
+    /* ── Misc ── */
+    .sync-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+    .sync-info{display:flex;align-items:center;gap:6px;font-size:12px;color:#9e9e9e}
+    .dot{width:8px;height:8px;border-radius:50%;background:#ccc;flex-shrink:0}
+    .dot.ok{background:#4caf50}
+    .dot.err{background:#f44336}
+    .dot.spin-dot{background:#ffa726;animation:pulse .8s infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+    .toast{position:fixed;bottom:86px;left:50%;transform:translateX(-50%) translateY(10px);background:#323232;color:#fff;padding:11px 22px;border-radius:9px;font-size:13px;font-weight:500;z-index:300;opacity:0;transition:all .25s;pointer-events:none;max-width:88vw;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+    .loader{display:flex;align-items:center;justify-content:center;gap:10px;padding:24px;color:#9e9e9e;font-size:13px}
+    .spin{width:20px;height:20px;border:2.5px solid #e0e0e0;border-top-color:#1565c0;border-radius:50%;animation:sp .7s linear infinite;flex-shrink:0}
+    @keyframes sp{to{transform:rotate(360deg)}}
+    .empty{text-align:center;padding:20px;font-size:13px;color:#bdbdbd}
+    .divider{height:1px;background:#f0f0f0;margin:4px 0}
+  </style>
+</head>
+<body>
+
+<!-- ══════════ SETUP ══════════ -->
+<div id="screenSetup">
+  <div class="setup-header"><h1>🚗 Teana Tracker</h1><p>Connect to Google Sheets — no Microsoft account needed.</p></div>
+  <div style="padding:14px 14px 40px">
+    <div class="card">
+      <div class="card-title">Step 1 — Create a Google Sheet</div>
+      <div class="step"><div class="step-num">1</div><div class="step-body">Go to <strong>sheets.google.com</strong> → new blank spreadsheet → name it <strong>Teana Tracker</strong>.</div></div>
+      <div class="step"><div class="step-num">2</div><div class="step-body">Copy the Sheet ID from the URL:<br><span class="mono">docs.google.com/spreadsheets/d/<strong>SHEET_ID</strong>/edit</span></div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Step 2 — Set up the Apps Script</div>
+      <div class="step"><div class="step-num">1</div><div class="step-body">In the sheet: <strong>Extensions → Apps Script</strong>. Delete all code, paste in <strong>Code.gs</strong>.</div></div>
+      <div class="step"><div class="step-num">2</div><div class="step-body">Fill in <span class="mono">SHEET_ID</span> and <span class="mono">SECRET</span>. Run <strong>setup()</strong>. Accept permissions.</div></div>
+      <div class="step"><div class="step-num">3</div><div class="step-body"><strong>Deploy → New deployment → Web app → Execute as Me → Anyone → Deploy.</strong> Copy the URL.</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Step 3 — Connect</div>
+      <div class="form-group"><label>Apps Script Web App URL</label><input type="url" id="setupUrl" placeholder="https://script.google.com/macros/s/.../exec" style="font-size:13px"></div>
+      <div class="form-group"><label>Secret Password</label><input type="text" id="setupSecret" placeholder="e.g. teana2025"></div>
+      <button class="btn btn-primary" onclick="saveSetup()">✅ Save & Connect</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ SETTINGS OVERLAY ══════════ -->
+<div id="settingsOverlay" class="settings-overlay">
+  <div class="settings-header">
+    <button class="back-btn" onclick="hideSettings()">‹</button>
+    <h2>Settings</h2>
+  </div>
+  <div style="padding:14px 14px 40px">
+    <div class="card">
+      <div class="card-title">Connection</div>
+      <div class="setting-row"><div class="setting-label">Apps Script URL</div><div class="setting-desc" id="settingUrl">—</div></div>
+      <button class="btn btn-outline" style="margin-top:10px" onclick="reconnect()">Change Connection</button>
+    </div>
+    <div class="card">
+      <div class="card-title">OneDrive File Path (reference only)</div>
+      <div class="form-group" style="margin-bottom:10px"><label>Path</label><input type="text" id="pathInput" style="font-size:13px;font-family:monospace"></div>
+      <button class="btn btn-outline" onclick="savePath()">Save</button>
+    </div>
+    <div class="card">
+      <div class="card-title">Service Intervals</div>
+      <div id="intervalsList"><p class="empty">Sync to load…</p></div>
+      <button class="btn btn-outline" style="margin-top:12px" onclick="syncAll()">🔄 Reload from Google Sheets</button>
+    </div>
+    <div class="card">
+      <div class="card-title">Add New Interval</div>
+      <div class="form-group"><label>Service Name</label><input type="text" id="newIntType" placeholder="e.g. Cabin Air Filter"></div>
+      <div class="row2">
+        <div class="form-group"><label>Every (km)</label><input type="number" id="newIntKM" placeholder="20000" inputmode="numeric"></div>
+        <div class="form-group"><label>Last Done (km)</label><input type="number" id="newIntLastKM" placeholder="75000" inputmode="numeric"></div>
+      </div>
+      <button class="btn btn-primary" onclick="addInterval()">➕ Add Interval</button>
+    </div>
+    <div class="card" style="text-align:center"><p style="font-size:12px;color:#bdbdbd;line-height:1.8">Teana Tracker v3.0<br>Powered by Google Sheets</p></div>
+  </div>
+</div>
+
+<!-- ══════════ EDIT MODAL ══════════ -->
+<div id="editModal" class="modal-overlay" onclick="closeEditIfBg(event)">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <span class="modal-title" id="editTitle">Edit Entry</span>
+      <button class="modal-close" onclick="closeEdit()">✕</button>
+    </div>
+    <div id="editFormFields"></div>
+    <button class="btn btn-primary" style="margin-bottom:10px" onclick="saveEdit()">💾 Save Changes</button>
+    <button class="btn btn-danger" onclick="confirmDelete()">🗑️ Delete Entry</button>
+  </div>
+</div>
+
+<!-- ══════════ MAIN APP ══════════ -->
+<div id="screenMain" style="display:none">
+  <div class="header">
+    <div class="header-row">
+      <div><h1 id="hTitle">Teana Tracker</h1><div class="sub" id="hSub">Tap sync to load</div></div>
+      <div class="header-right">
+        <div class="km-pill" id="kmPill">— km</div>
+        <button class="gear-btn" onclick="showSettings()">⚙️</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Dashboard ── -->
+  <div id="pageDashboard" class="page active">
+    <div class="card">
+      <div class="sync-bar">
+        <span class="card-title" style="margin-bottom:0">Sync</span>
+        <div class="sync-info"><div class="dot" id="syncDot"></div><span id="syncTxt">Not synced</span></div>
+      </div>
+      <button class="btn btn-outline" style="margin-top:10px" onclick="syncAll()">🔄 Sync with Google Sheets</button>
+    </div>
+    <div class="stat-row" id="quickStats">
+      <div class="stat-card"><div class="stat-val" id="qs-km">—</div><div class="stat-lbl">Current KM</div></div>
+      <div class="stat-card"><div class="stat-val" id="qs-kml">—</div><div class="stat-lbl">Avg km/L</div></div>
+      <div class="stat-card"><div class="stat-val" id="qs-year">—</div><div class="stat-lbl">This Year ฿</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Service Status</div>
+      <div id="svcList"><div class="loader"><div class="spin"></div>Sync to load…</div></div>
+    </div>
+  </div>
+
+  <!-- ── Fuel ── -->
+  <div id="pageFuel" class="page">
+    <div class="sub-tabs">
+      <button class="sub-tab active" id="st-fuelAdd" onclick="switchSub('fuel','Add')">➕ Add Fuel</button>
+      <button class="sub-tab" id="st-fuelHistory" onclick="switchSub('fuel','History')">📋 History</button>
+    </div>
+    <div id="fuelAdd" class="sub-pane active">
+      <div class="card">
+        <div class="card-title">New Fuel Entry</div>
+        <div class="form-group"><label>Date</label><input type="date" id="fDate"></div>
+        <div class="row2">
+          <div class="form-group"><label>Odometer (km)</label><input type="number" id="fKM" placeholder="77000" inputmode="numeric"></div>
+          <div class="form-group"><label>Liters</label><input type="number" id="fLiters" placeholder="40.5" step="0.01" inputmode="decimal" oninput="calcPPL()"></div>
+        </div>
+        <div class="form-group"><label>Total Price (฿)</label><input type="number" id="fPrice" placeholder="1500" inputmode="numeric" oninput="calcPPL()"></div>
+        <div class="form-group"><label>Price / Liter (auto)</label><input type="number" id="fPPL" readonly></div>
+        <button class="btn btn-primary" onclick="addFuel()">⛽ Save Fuel Entry</button>
+      </div>
+    </div>
+    <div id="fuelHistory" class="sub-pane">
+      <div class="card"><div id="fuelHistList"><div class="loader"><div class="spin"></div></div></div></div>
+    </div>
+  </div>
+
+  <!-- ── Maintenance ── -->
+  <div id="pageMaintenance" class="page">
+    <div class="sub-tabs">
+      <button class="sub-tab active" id="st-maintAdd" onclick="switchSub('maint','Add')">➕ Add Service</button>
+      <button class="sub-tab" id="st-maintHistory" onclick="switchSub('maint','History')">📋 History</button>
+    </div>
+    <div id="maintAdd" class="sub-pane active">
+      <div class="card">
+        <div class="card-title">New Maintenance</div>
+        <div class="form-group"><label>Date</label><input type="date" id="mDate"></div>
+        <div class="form-group"><label>Odometer (km)</label><input type="number" id="mKM" placeholder="77000" inputmode="numeric"></div>
+        <div class="form-group"><label>Service Type</label><select id="mType"><option value="">Select service…</option></select></div>
+        <div class="form-group"><label>Description / Notes</label><input type="text" id="mDesc" placeholder="e.g. Castrol 5W-30 4L"></div>
+        <div class="form-group"><label>Cost (฿)</label><input type="number" id="mCost" placeholder="1200" inputmode="numeric"></div>
+        <button class="btn btn-primary" onclick="addMaintenance()">🔧 Save Maintenance</button>
+      </div>
+    </div>
+    <div id="maintHistory" class="sub-pane">
+      <div class="card"><div id="maintHistList"><div class="loader"><div class="spin"></div></div></div></div>
+    </div>
+  </div>
+
+  <!-- ── Repair ── -->
+  <div id="pageRepair" class="page">
+    <div class="sub-tabs">
+      <button class="sub-tab active" id="st-repairAdd" onclick="switchSub('repair','Add')">➕ Add Repair</button>
+      <button class="sub-tab" id="st-repairHistory" onclick="switchSub('repair','History')">📋 History</button>
+    </div>
+    <div id="repairAdd" class="sub-pane active">
+      <div class="card">
+        <div class="card-title">New Repair</div>
+        <div class="form-group"><label>Date</label><input type="date" id="rDate"></div>
+        <div class="form-group"><label>Odometer (km)</label><input type="number" id="rKM" placeholder="77000" inputmode="numeric"></div>
+        <div class="form-group"><label>Description</label><input type="text" id="rDesc" placeholder="e.g. Replace front shock absorber"></div>
+        <div class="row2">
+          <div class="form-group"><label>Cost (฿)</label><input type="number" id="rCost" placeholder="3500" inputmode="numeric"></div>
+          <div class="form-group"><label>Shop</label><input type="text" id="rShop" placeholder="e.g. Nissan"></div>
+        </div>
+        <button class="btn btn-primary" onclick="addRepair()">🛠️ Save Repair</button>
+      </div>
+    </div>
+    <div id="repairHistory" class="sub-pane">
+      <div class="card"><div id="repairHistList"><div class="loader"><div class="spin"></div></div></div></div>
+    </div>
+  </div>
+
+  <!-- ── Stats ── -->
+  <div id="pageStats" class="page">
+    <div id="statsContent"><div class="loader"><div class="spin"></div>Sync to load…</div></div>
+  </div>
+
+  <nav class="nav">
+    <button class="nav-btn active" id="nb-Dashboard"  onclick="goTab('Dashboard')" ><span class="ico">🏠</span><span>Home</span></button>
+    <button class="nav-btn"        id="nb-Fuel"        onclick="goTab('Fuel')"       ><span class="ico">⛽</span><span>Fuel</span></button>
+    <button class="nav-btn"        id="nb-Maintenance" onclick="goTab('Maintenance')"><span class="ico">🔧</span><span>Service</span></button>
+    <button class="nav-btn"        id="nb-Repair"      onclick="goTab('Repair')"     ><span class="ico">🛠️</span><span>Repair</span></button>
+    <button class="nav-btn"        id="nb-Stats"       onclick="goTab('Stats')"      ><span class="ico">📊</span><span>Stats</span></button>
+  </nav>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+//  CONFIG & STATE
+// ═══════════════════════════════════════════════════════════════════
+const GRAPH = 'https://graph.microsoft.com/v1.0';
+function cfg(k,v){ if(v!==undefined) localStorage.setItem(k,v); return localStorage.getItem(k)||''; }
+
+let state = { fuelLog:[], maintLog:[], repairLog:[], intervals:[], currentKM:0, lastSync:null };
+let editCtx = null; // {type, gsRow, data}
+
+// ═══════════════════════════════════════════════════════════════════
+//  APPS SCRIPT API
+// ═══════════════════════════════════════════════════════════════════
+async function gsRead(sheet) {
+  const r = await fetch(`${cfg('scriptUrl')}?s=${encodeURIComponent(cfg('secret'))}&action=read&sheet=${encodeURIComponent(sheet)}`);
+  const j = await r.json();
+  if(j.error) throw new Error(j.error);
+  return j.data;
+}
+async function gsPost(sheet, payload) {
+  const r = await fetch(cfg('scriptUrl'), {
+    method:'POST',
+    body: new URLSearchParams({ s: cfg('secret'), data: JSON.stringify({sheet, ...payload}) })
+  });
+  const j = await r.json();
+  if(j.error) throw new Error(j.error);
+  return j;
+}
+const gsAppend     = (s,row)       => gsPost(s, {action:'append', row});
+const gsUpdateCell = (s,row,col,v) => gsPost(s, {action:'updateCell', row, col, value:v});
+const gsUpdateRow  = (s,row,vals)  => gsPost(s, {action:'updateRow', row, values:vals});
+const gsDeleteRow  = (s,row)       => gsPost(s, {action:'deleteRow', row});
+
+// ═══════════════════════════════════════════════════════════════════
+//  SYNC
+// ═══════════════════════════════════════════════════════════════════
+async function syncAll() {
+  setSyncState('syncing','Syncing…'); toast('Syncing…');
+  try {
+    const parse = (data, fn) => data.slice(1).map((r,i) => fn(r, i+2)).filter(Boolean);
+
+    const fData = await gsRead('FuelLog');
+    state.fuelLog = parse(fData, (r,gsRow) => r[1]>0 ? {date:r[0],km:+r[1],liters:+r[2],price:+r[3],ppl:+r[4],gsRow} : null);
+
+    const mData = await gsRead('MaintenanceLog');
+    state.maintLog = parse(mData, (r,gsRow) => ({date:r[0],km:+r[1],type:r[2],desc:r[3],cost:+r[4],gsRow}));
+
+    const rData = await gsRead('RepairLog');
+    state.repairLog = parse(rData, (r,gsRow) => ({date:r[0],km:+r[1],desc:r[2],cost:+r[3],shop:r[4],gsRow}));
+
+    const iData = await gsRead('ServiceIntervals');
+    state.intervals = parse(iData, (r,gsRow) => ({type:r[0],intervalKM:+r[1],lastKM:+r[2],gsRow}));
+
+    const allKM = [...state.fuelLog,...state.maintLog,...state.repairLog].map(r=>r.km).filter(Boolean);
+    state.currentKM = allKM.length ? Math.max(...allKM) : 0;
+    state.lastSync = new Date();
+
+    renderAll();
+    setSyncState('ok','Synced '+fmtTime(state.lastSync));
+    toast('✅ Sync complete');
+  } catch(e) {
+    setSyncState('err','Sync failed');
+    toast('❌ '+e.message);
+  }
+}
+function setSyncState(s,txt) {
+  const d=document.getElementById('syncDot');
+  d.className='dot'+(s==='ok'?' ok':s==='err'?' err':' spin-dot');
+  document.getElementById('syncTxt').textContent=txt;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  RENDER ALL
+// ═══════════════════════════════════════════════════════════════════
+function renderAll() {
+  document.getElementById('kmPill').textContent = state.currentKM ? state.currentKM.toLocaleString()+' km' : '— km';
+  renderQuickStats();
+  renderSvcStatus();
+  renderFuelHistory();
+  renderMaintHistory();
+  renderRepairHistory();
+  renderStats();
+  rebuildDropdown();
+  renderIntervalsList();
+}
+
+// ── Quick stats cards ──
+function renderQuickStats() {
+  document.getElementById('qs-km').textContent = state.currentKM ? state.currentKM.toLocaleString() : '—';
+  const kml = calcAvgKML();
+  document.getElementById('qs-kml').textContent = kml ? kml.toFixed(1) : '—';
+  const yr = new Date().getFullYear().toString();
+  const yrCost = yearCost(yr);
+  document.getElementById('qs-year').textContent = yrCost ? '฿'+Math.round(yrCost.total/1000)+'k' : '—';
+}
+
+// ── Service status ──
+function renderSvcStatus() {
+  const el = document.getElementById('svcList');
+  if(!state.intervals.length){ el.innerHTML='<div class="empty">Sync to load service data</div>'; return; }
+  el.innerHTML = state.intervals.map(iv => {
+    const next=iv.lastKM+iv.intervalKM, rem=next-state.currentKM;
+    let cls='ok', lbl=rem.toLocaleString()+' km left';
+    if(rem<=0){cls='due';lbl='Overdue '+Math.abs(rem).toLocaleString()+' km';}
+    else if(rem<=1000){cls='soon';}
+    const estMonths = estimateMonths(rem);
+    const estTxt = estMonths ? ` (~${estMonths})` : '';
+    return `<div class="svc-item">
+      <div><div class="svc-name">${iv.type}</div>
+      <div class="svc-meta">Every ${iv.intervalKM.toLocaleString()} km · Last: ${iv.lastKM.toLocaleString()} km</div></div>
+      <span class="badge ${cls}">${lbl}${estTxt}</span>
+    </div>`;
+  }).join('');
+}
+
+// ── History lists ──
+function renderFuelHistory() {
+  const sorted = [...state.fuelLog].sort((a,b)=>b.km-a.km);
+  // Build per-fill-up km/L map keyed by gsRow
+  const asc = [...state.fuelLog].filter(r=>r.km>0).sort((a,b)=>a.km-b.km);
+  const kmlMap = {};
+  for(let i=1;i<asc.length;i++){
+    const d=asc[i].km-asc[i-1].km, l=asc[i].liters;
+    if(d>=30&&d<=700&&l>=10&&l<=70) kmlMap[asc[i].gsRow]=(d/l).toFixed(1);
+  }
+  document.getElementById('fuelHistList').innerHTML = sorted.length
+    ? sorted.map(f=>{
+        const kml=kmlMap[f.gsRow];
+        const kmlBadge=kml?` <span style="background:#e3f2fd;color:#1565c0;border-radius:20px;padding:2px 7px;font-size:11px;font-weight:700">${kml} km/L</span>`:'';
+        return `<div class="h-item">
+          <div class="h-info">
+            <div class="h-name" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">${fmtDate(f.date)}${kmlBadge}</div>
+            <div class="h-meta">${f.km.toLocaleString()} km · ${f.liters}L · ฿${f.ppl.toFixed(2)}/L</div>
+          </div>
+          <div class="h-cost">฿${f.price.toLocaleString()}</div>
+          <div class="h-actions">
+            <button class="icon-btn" onclick="openEdit('fuel',${f.gsRow})">✏️</button>
+            <button class="icon-btn" onclick="openDelete('fuel',${f.gsRow})">🗑️</button>
+          </div>
+        </div>`;
+      }).join('')
+    : '<div class="empty">No fuel entries yet</div>';
+}
+
+function renderMaintHistory() {
+  const sorted = [...state.maintLog].sort((a,b)=>b.km-a.km);
+  document.getElementById('maintHistList').innerHTML = sorted.length
+    ? sorted.map(m=>`<div class="h-item">
+        <div class="h-info">
+          <div class="h-name">${m.type||'—'}</div>
+          <div class="h-meta">${fmtDate(m.date)} · ${m.km.toLocaleString()} km${m.desc&&m.desc!==m.type?' · '+m.desc:''}</div>
+        </div>
+        <div class="h-cost">${m.cost?'฿'+m.cost.toLocaleString():''}</div>
+        <div class="h-actions">
+          <button class="icon-btn" onclick="openEdit('maint',${m.gsRow})">✏️</button>
+          <button class="icon-btn" onclick="openDelete('maint',${m.gsRow})">🗑️</button>
+        </div>
+      </div>`).join('')
+    : '<div class="empty">No maintenance entries yet</div>';
+}
+
+function renderRepairHistory() {
+  const sorted = [...state.repairLog].sort((a,b)=>b.km-a.km);
+  document.getElementById('repairHistList').innerHTML = sorted.length
+    ? sorted.map(r=>`<div class="h-item">
+        <div class="h-info">
+          <div class="h-name">${r.desc||'—'}</div>
+          <div class="h-meta">${fmtDate(r.date)} · ${r.km.toLocaleString()} km${r.shop?' · '+r.shop:''}</div>
+        </div>
+        <div class="h-cost">${r.cost?'฿'+r.cost.toLocaleString():''}</div>
+        <div class="h-actions">
+          <button class="icon-btn" onclick="openEdit('repair',${r.gsRow})">✏️</button>
+          <button class="icon-btn" onclick="openDelete('repair',${r.gsRow})">🗑️</button>
+        </div>
+      </div>`).join('')
+    : '<div class="empty">No repair entries yet</div>';
+}
+
+function rebuildDropdown() {
+  const sel=document.getElementById('mType'), cur=sel.value;
+  sel.innerHTML='<option value="">Select service…</option>';
+  state.intervals.forEach(iv=>{ const o=document.createElement('option'); o.value=iv.type; o.textContent=iv.type; sel.appendChild(o); });
+  if(cur) sel.value=cur;
+}
+
+function renderIntervalsList() {
+  document.getElementById('intervalsList').innerHTML = state.intervals.map(iv=>
+    `<div class="setting-row" style="display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <div class="setting-label">${iv.type}</div>
+        <div class="setting-desc">Every ${iv.intervalKM.toLocaleString()} km · Last: ${iv.lastKM.toLocaleString()} km</div>
+      </div>
+      <div style="display:flex;gap:2px;flex-shrink:0">
+        <button class="icon-btn" onclick="openEdit('interval',${iv.gsRow})">✏️</button>
+        <button class="icon-btn" onclick="openDelete('interval',${iv.gsRow})">🗑️</button>
+      </div>
+    </div>`
+  ).join('') || '<p class="empty">Sync to load…</p>';
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  STATS
+// ═══════════════════════════════════════════════════════════════════
+function calcAvgKML() {
+  const sorted=[...state.fuelLog].filter(r=>r.km>0).sort((a,b)=>a.km-b.km);
+  const vals=[];
+  for(let i=1;i<sorted.length;i++){
+    const d=sorted[i].km-sorted[i-1].km, l=sorted[i].liters;
+    if(d>=30&&d<=700&&l>=10&&l<=70) vals.push(d/l);
+  }
+  return vals.length ? vals.reduce((s,v)=>s+v,0)/vals.length : 0;
+}
+
+function yearCost(yr) {
+  const fuel  = state.fuelLog.filter(r=>String(r.date).startsWith(yr)).reduce((s,r)=>s+(r.price||0),0);
+  const maint = state.maintLog.filter(r=>String(r.date).startsWith(yr)).reduce((s,r)=>s+(r.cost||0),0);
+  const repair= state.repairLog.filter(r=>String(r.date).startsWith(yr)).reduce((s,r)=>s+(r.cost||0),0);
+  return {fuel,maint,repair,total:fuel+maint+repair};
+}
+
+function estimateMonths(remKM) {
+  if(remKM<=0||state.fuelLog.length<4) return null;
+  const sorted=[...state.fuelLog].sort((a,b)=>a.km-b.km);
+  const first=sorted[0], last=sorted[sorted.length-1];
+  const daysDiff=(new Date(last.date)-new Date(first.date))/(1000*60*60*24);
+  if(daysDiff<30) return null;
+  const kmPerDay=(last.km-first.km)/daysDiff;
+  if(kmPerDay<=0) return null;
+  const days=remKM/kmPerDay;
+  if(days<30) return Math.round(days)+'d';
+  return Math.round(days/30)+'mo';
+}
+
+function renderStats() {
+  const el=document.getElementById('statsContent');
+  if(!state.fuelLog.length&&!state.maintLog.length){ el.innerHTML='<div class="empty" style="padding:40px">Sync to load stats</div>'; return; }
+
+  const curYr=new Date().getFullYear();
+  const yrs=[curYr,curYr-1,curYr-2,curYr-3,curYr-4].map(y=>({yr:y,...yearCost(String(y))})).filter(y=>y.total>0);
+  const maxTotal=Math.max(...yrs.map(y=>y.total),1);
+
+  const thisYr=yearCost(String(curYr));
+  const avgKML=calcAvgKML();
+
+  // km/L recent values
+  const sorted=[...state.fuelLog].filter(r=>r.km>0).sort((a,b)=>a.km-b.km);
+  const kmlVals=[];
+  for(let i=1;i<sorted.length;i++){
+    const d=sorted[i].km-sorted[i-1].km,l=sorted[i].liters;
+    if(d>=30&&d<=700&&l>=10&&l<=70) kmlVals.push({date:sorted[i].date,v:+(d/l).toFixed(2)});
+  }
+  const recentKML=kmlVals.slice(-8);
+
+  // Monthly fuel price (last 6 months)
+  const monthPrices=[];
+  for(let i=5;i>=0;i--){
+    const d=new Date(curYr,new Date().getMonth()-i,1);
+    const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    const fills=state.fuelLog.filter(r=>String(r.date).startsWith(key)&&r.ppl>0);
+    if(fills.length) monthPrices.push({mon:key.slice(5),ppl:+(fills.reduce((s,r)=>s+r.ppl,0)/fills.length).toFixed(2)});
+  }
+  const maxPPL=Math.max(...monthPrices.map(m=>m.ppl),1);
+  const maxKML=Math.max(...recentKML.map(r=>r.v),1);
+
+  el.innerHTML=`
+    <!-- This year breakdown -->
+    <div class="card">
+      <div class="card-title">This Year (${curYr})</div>
+      <div class="cost-breakdown">
+        <div class="cost-item"><div class="cost-item-val">฿${Math.round(thisYr.fuel/1000)}k</div><div class="cost-item-lbl">Fuel</div></div>
+        <div class="cost-item"><div class="cost-item-val">฿${Math.round(thisYr.maint/1000)}k</div><div class="cost-item-lbl">Service</div></div>
+        <div class="cost-item"><div class="cost-item-val">฿${Math.round(thisYr.repair/1000)}k</div><div class="cost-item-lbl">Repair</div></div>
+        <div class="cost-item" style="background:#e3f2fd"><div class="cost-item-val" style="color:#1565c0">฿${Math.round(thisYr.total/1000)}k</div><div class="cost-item-lbl">Total</div></div>
+      </div>
+    </div>
+
+    <!-- Yearly comparison -->
+    <div class="card">
+      <div class="card-title">Total Cost by Year</div>
+      ${yrs.map(y=>`<div class="bar-row">
+        <div class="bar-label">${String(y.yr).slice(2)}</div>
+        <div class="bar-track"><div class="bar-fill total" style="width:${Math.round(y.total/maxTotal*100)}%">${y.total>5000?'฿'+Math.round(y.total/1000)+'k':''}</div></div>
+      </div>`).join('')}
+    </div>
+
+    <!-- Fuel efficiency -->
+    <div class="card">
+      <div class="card-title">Fuel Efficiency (km/L)</div>
+      <div style="margin-bottom:10px">
+        <span style="font-size:13px;color:#616161">Average: </span>
+        <span style="font-size:18px;font-weight:800;color:#1565c0">${avgKML?avgKML.toFixed(2)+'km/L':'—'}</span>
+      </div>
+      ${recentKML.map(k=>`<div class="bar-row">
+        <div class="bar-label" style="font-size:11px;width:50px">${fmtDateShort(k.date)}</div>
+        <div class="bar-track"><div class="bar-fill fuel" style="width:${Math.round(k.v/maxKML*100)}%">${k.v}</div></div>
+      </div>`).join('')}
+    </div>
+
+    <!-- Fuel price trend -->
+    ${monthPrices.length>=2?`<div class="card">
+      <div class="card-title">Avg Fuel Price (฿/L)</div>
+      ${monthPrices.map(m=>`<div class="bar-row">
+        <div class="bar-label">${m.mon}</div>
+        <div class="bar-track"><div class="bar-fill maint" style="width:${Math.round(m.ppl/maxPPL*100)}%">฿${m.ppl}</div></div>
+      </div>`).join('')}
+    </div>`:''}
+
+    <!-- All-time summary -->
+    <div class="card">
+      <div class="card-title">All-Time Summary</div>
+      <div class="cost-breakdown">
+        <div class="cost-item"><div class="cost-item-val">${state.fuelLog.length}</div><div class="cost-item-lbl">Fill-ups</div></div>
+        <div class="cost-item"><div class="cost-item-val">${state.maintLog.length}</div><div class="cost-item-lbl">Services</div></div>
+        <div class="cost-item"><div class="cost-item-val">${state.repairLog.length}</div><div class="cost-item-lbl">Repairs</div></div>
+        <div class="cost-item"><div class="cost-item-val">${state.currentKM?state.currentKM.toLocaleString():'—'}</div><div class="cost-item-lbl">Total KM</div></div>
+      </div>
+    </div>
+  `;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  EDIT & DELETE
+// ═══════════════════════════════════════════════════════════════════
+function openEdit(type, gsRow) {
+  const entry = findEntry(type, gsRow);
+  if(!entry){ toast('Entry not found — try syncing'); return; }
+  editCtx = {type, gsRow};
+
+  const titles = {fuel:'Edit Fuel Entry', maint:'Edit Maintenance', repair:'Edit Repair', interval:'Edit Service Interval'};
+  document.getElementById('editTitle').textContent = titles[type];
+
+  let html='';
+  if(type==='fuel') {
+    html=`
+      <div class="form-group"><label>Date</label><input type="date" id="ef-date" value="${fmtVal(entry.date)}"></div>
+      <div class="row2">
+        <div class="form-group"><label>KM</label><input type="number" id="ef-km" value="${entry.km}" inputmode="numeric"></div>
+        <div class="form-group"><label>Liters</label><input type="number" id="ef-liters" value="${entry.liters}" step="0.01" oninput="editCalcPPL()"></div>
+      </div>
+      <div class="form-group"><label>Total Price (฿)</label><input type="number" id="ef-price" value="${entry.price}" oninput="editCalcPPL()"></div>
+      <div class="form-group"><label>Price/L (auto)</label><input type="number" id="ef-ppl" value="${entry.ppl}" readonly></div>`;
+  } else if(type==='maint') {
+    const opts = state.intervals.map(iv=>`<option value="${iv.type}"${iv.type===entry.type?' selected':''}>${iv.type}</option>`).join('');
+    html=`
+      <div class="form-group"><label>Date</label><input type="date" id="ef-date" value="${fmtVal(entry.date)}"></div>
+      <div class="form-group"><label>KM</label><input type="number" id="ef-km" value="${entry.km}" inputmode="numeric"></div>
+      <div class="form-group"><label>Service Type</label><select id="ef-type"><option value="">Select…</option>${opts}</select></div>
+      <div class="form-group"><label>Description</label><input type="text" id="ef-desc" value="${entry.desc||''}"></div>
+      <div class="form-group"><label>Cost (฿)</label><input type="number" id="ef-cost" value="${entry.cost||''}" inputmode="numeric"></div>`;
+  } else if(type==='interval') {
+    html=`
+      <div class="form-group"><label>Service Name</label><input type="text" id="ef-type" value="${entry.type||''}"></div>
+      <div class="form-group"><label>Interval (km)</label><input type="number" id="ef-intKM" value="${entry.intervalKM||''}" inputmode="numeric"></div>
+      <div class="form-group"><label>Last Done at (km)</label><input type="number" id="ef-lastKM" value="${entry.lastKM||''}" inputmode="numeric"></div>`;
+  } else {
+    html=`
+      <div class="form-group"><label>Date</label><input type="date" id="ef-date" value="${fmtVal(entry.date)}"></div>
+      <div class="form-group"><label>KM</label><input type="number" id="ef-km" value="${entry.km}" inputmode="numeric"></div>
+      <div class="form-group"><label>Description</label><input type="text" id="ef-desc" value="${entry.desc||''}"></div>
+      <div class="row2">
+        <div class="form-group"><label>Cost (฿)</label><input type="number" id="ef-cost" value="${entry.cost||''}" inputmode="numeric"></div>
+        <div class="form-group"><label>Shop</label><input type="text" id="ef-shop" value="${entry.shop||''}"></div>
+      </div>`;
+  }
+  document.getElementById('editFormFields').innerHTML=html;
+  document.getElementById('editModal').classList.add('open');
+}
+
+function editCalcPPL() {
+  const p=parseFloat(document.getElementById('ef-price')?.value);
+  const l=parseFloat(document.getElementById('ef-liters')?.value);
+  const el=document.getElementById('ef-ppl');
+  if(el) el.value=(p&&l)?(p/l).toFixed(4):'';
+}
+
+function closeEdit() { document.getElementById('editModal').classList.remove('open'); editCtx=null; }
+function closeEditIfBg(e){ if(e.target===document.getElementById('editModal')) closeEdit(); }
+
+async function saveEdit() {
+  if(!editCtx) return;
+  const {type, gsRow} = editCtx;
+  let values=[];
+  try {
+    if(type==='interval') {
+      const stype=(document.getElementById('ef-type').value||'').trim();
+      const intKM=parseFloat(document.getElementById('ef-intKM').value);
+      const lastKM=parseFloat(document.getElementById('ef-lastKM').value)||0;
+      if(!stype||!intKM){ toast('Service name and interval KM are required'); return; }
+      values=[stype,intKM,lastKM];
+    } else {
+    const date=document.getElementById('ef-date').value;
+    const km=parseFloat(document.getElementById('ef-km').value);
+    if(!date||!km){ toast('Date and KM are required'); return; }
+    if(type==='fuel') {
+      const liters=parseFloat(document.getElementById('ef-liters').value);
+      const price=parseFloat(document.getElementById('ef-price').value);
+      const ppl=+(price/liters).toFixed(4);
+      values=[date,km,liters,price,ppl];
+    } else if(type==='maint') {
+      const stype=document.getElementById('ef-type').value;
+      const desc=document.getElementById('ef-desc').value;
+      const cost=parseFloat(document.getElementById('ef-cost').value)||0;
+      values=[date,km,stype,desc,cost];
+    } else {
+      const desc=document.getElementById('ef-desc').value;
+      const cost=parseFloat(document.getElementById('ef-cost').value)||0;
+      const shop=document.getElementById('ef-shop').value;
+      values=[date,km,desc,cost,shop];
+    }
+    } // end else (non-interval)
+    toast('Saving…');
+    const sheet=typeToSheet(type);
+    await gsUpdateRow(sheet, gsRow, values);
+    closeEdit();
+    await syncAll();
+    toast('✅ Entry updated!');
+  } catch(e){ toast('❌ '+e.message); }
+}
+
+function openDelete(type, gsRow) { editCtx={type,gsRow}; confirmDelete(); }
+async function confirmDelete() {
+  if(!editCtx) return;
+  const {type,gsRow}=editCtx;
+  if(!confirm('Delete this entry? This cannot be undone.')) return;
+  try {
+    toast('Deleting…');
+    await gsDeleteRow(typeToSheet(type), gsRow);
+    closeEdit();
+    await syncAll();
+    toast('✅ Entry deleted');
+  } catch(e){ toast('❌ '+e.message); }
+}
+
+function findEntry(type,gsRow) {
+  const list={fuel:state.fuelLog,maint:state.maintLog,repair:state.repairLog,interval:state.intervals}[type];
+  return list?.find(e=>e.gsRow===gsRow);
+}
+function typeToSheet(type) { return {fuel:'FuelLog',maint:'MaintenanceLog',repair:'RepairLog',interval:'ServiceIntervals'}[type]; }
+
+// ═══════════════════════════════════════════════════════════════════
+//  ADD FORMS
+// ═══════════════════════════════════════════════════════════════════
+function calcPPL() {
+  const p=parseFloat(document.getElementById('fPrice').value);
+  const l=parseFloat(document.getElementById('fLiters').value);
+  document.getElementById('fPPL').value=(p&&l)?(p/l).toFixed(4):'';
+}
+
+async function addFuel() {
+  const date=document.getElementById('fDate').value,km=parseFloat(document.getElementById('fKM').value);
+  const liters=parseFloat(document.getElementById('fLiters').value),price=parseFloat(document.getElementById('fPrice').value);
+  if(!date||!km||!liters||!price){toast('Please fill in all fields');return;}
+  try{toast('Saving…');await gsAppend('FuelLog',[date,km,liters,price,+(price/liters).toFixed(4)]);
+  clearIds(['fKM','fLiters','fPrice','fPPL']);toast('✅ Fuel entry saved!');await syncAll();}catch(e){toast('❌ '+e.message);}
+}
+
+async function addMaintenance() {
+  const date=document.getElementById('mDate').value,km=parseFloat(document.getElementById('mKM').value);
+  const type=document.getElementById('mType').value,desc=document.getElementById('mDesc').value;
+  const cost=parseFloat(document.getElementById('mCost').value)||0;
+  if(!date||!km||!type){toast('Please fill Date, KM and Service Type');return;}
+  try{toast('Saving…');await gsAppend('MaintenanceLog',[date,km,type,desc,cost]);
+    const iv=state.intervals.find(i=>i.type===type);
+    if(iv){await gsUpdateCell('ServiceIntervals',iv.gsRow,3,km);}
+    clearIds(['mKM','mDesc','mCost']);document.getElementById('mType').value='';
+    toast('✅ Maintenance saved!');await syncAll();}catch(e){toast('❌ '+e.message);}
+}
+
+async function addInterval() {
+  const type=(document.getElementById('newIntType').value||'').trim();
+  const intKM=parseFloat(document.getElementById('newIntKM').value);
+  const lastKM=parseFloat(document.getElementById('newIntLastKM').value)||0;
+  if(!type||!intKM){ toast('Service name and interval KM are required'); return; }
+  try {
+    toast('Saving…');
+    await gsAppend('ServiceIntervals',[type,intKM,lastKM]);
+    clearIds(['newIntType','newIntKM','newIntLastKM']);
+    await syncAll();
+    toast('✅ Interval added!');
+  } catch(e){ toast('❌ '+e.message); }
+}
+
+async function addRepair() {
+  const date=document.getElementById('rDate').value,km=parseFloat(document.getElementById('rKM').value);
+  const desc=document.getElementById('rDesc').value,cost=parseFloat(document.getElementById('rCost').value)||0;
+  const shop=document.getElementById('rShop').value;
+  if(!date||!km||!desc){toast('Please fill Date, KM and Description');return;}
+  try{toast('Saving…');await gsAppend('RepairLog',[date,km,desc,cost,shop]);
+  clearIds(['rKM','rDesc','rCost','rShop']);toast('✅ Repair saved!');await syncAll();}catch(e){toast('❌ '+e.message);}
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════════════════════════════
+function goTab(name) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page'+name).classList.add('active');
+  document.getElementById('nb-'+name).classList.add('active');
+  const titles={Dashboard:'Teana Tracker',Fuel:'Fuel',Maintenance:'Service',Repair:'Repair',Stats:'Analytics'};
+  document.getElementById('hTitle').textContent=titles[name]||'Teana Tracker';
+}
+
+function switchSub(tab, pane) {
+  ['Add','History'].forEach(p=>{
+    const el=document.getElementById(tab+p);
+    const btn=document.getElementById('st-'+tab+p);
+    if(el) el.classList.toggle('active',p===pane);
+    if(btn) btn.classList.toggle('active',p===pane);
+  });
+}
+
+
+function showSettings() { document.getElementById('settingsOverlay').classList.add('open'); }
+function hideSettings() { document.getElementById('settingsOverlay').classList.remove('open'); }
+
+// ═══════════════════════════════════════════════════════════════════
+//  SETUP & SETTINGS
+// ═══════════════════════════════════════════════════════════════════
+function saveSetup() {
+  const url=document.getElementById('setupUrl').value.trim();
+  const secret=document.getElementById('setupSecret').value.trim();
+  if(!url||!secret){toast('Please enter both the URL and secret');return;}
+  cfg('scriptUrl',url); cfg('secret',secret);
+  launchApp();
+}
+function reconnect(){ hideSettings(); document.getElementById('screenMain').style.display='none'; document.getElementById('screenSetup').style.display='block'; }
+function savePath(){ cfg('filePath',document.getElementById('pathInput').value.trim()); toast('Saved'); }
+
+function launchApp() {
+  document.getElementById('screenSetup').style.display='none';
+  document.getElementById('screenMain').style.display='block';
+  const today=new Date().toISOString().split('T')[0];
+  ['fDate','mDate','rDate'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=today;});
+  document.getElementById('settingUrl').textContent=(cfg('scriptUrl')||'—').replace(/(.{50}).*/,'$1…');
+  document.getElementById('pathInput').value=cfg('filePath')||'Car/Maintenance/CarTracking_Teana.xlsx';
+  syncAll();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════════════════════════════════
+function clearIds(ids){ids.forEach(id=>{const el=document.getElementById(id);if(el)el.value='';})}
+function fmtDate(d){if(!d)return'—';try{return new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'2-digit'});}catch{return String(d);}}
+function fmtDateShort(d){if(!d)return'';try{const dt=new Date(d);return(dt.getMonth()+1)+'/'+String(dt.getFullYear()).slice(2);}catch{return'';}}
+function fmtTime(d){if(!d)return'';return d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});}
+function fmtVal(v){if(!v)return'';try{return new Date(v).toISOString().split('T')[0];}catch{return String(v);}}
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),3000);}
+
+// ═══════════════════════════════════════════════════════════════════
+//  BOOT
+// ═══════════════════════════════════════════════════════════════════
+window.addEventListener('load',()=>{
+  if(cfg('scriptUrl')&&cfg('secret')) launchApp();
+  else document.getElementById('screenSetup').style.display='block';
+});
+</script>
+</body>
+</html>

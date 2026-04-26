@@ -1,0 +1,19 @@
+{
+  "name": "Teana Tracker",
+  "short_name": "Teana",
+  "description": "Track fuel, maintenance and repairs for your Nissan Teana",
+  "start_url": "/teana-tracker/",
+  "scope": "/teana-tracker/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f0f2f5",
+  "theme_color": "#1565c0",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%231565c0'/><text y='72' x='50' text-anchor='middle' font-size='60'>🚗</text></svg>",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
