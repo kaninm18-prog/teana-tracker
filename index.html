@@ -683,26 +683,28 @@ function openEdit(type, gsRow) {
       <div class="form-group"><label>Total Price (฿)</label><input type="number" id="ef-price" value="${entry.price}" oninput="editCalcPPL()"></div>
       <div class="form-group"><label>Price/L (auto)</label><input type="number" id="ef-ppl" value="${entry.ppl}" readonly></div>`;
   } else if(type==='maint') {
-    const opts = state.intervals.map(iv=>`<option value="${iv.type}"${iv.type===entry.type?' selected':''}>${iv.type}</option>`).join('');
+    const types = state.intervals.map(iv=>iv.type);
+    if(entry.type && !types.includes(entry.type)) types.unshift(entry.type);
+    const opts = types.map(t=>`<option value="${esc(t)}"${t===entry.type?' selected':''}>${esc(t)}</option>`).join('');
     html=`
       <div class="form-group"><label>Date</label><input type="date" id="ef-date" value="${fmtVal(entry.date)}"></div>
       <div class="form-group"><label>KM</label><input type="number" id="ef-km" value="${entry.km}" inputmode="numeric"></div>
       <div class="form-group"><label>Service Type</label><select id="ef-type"><option value="">Select…</option>${opts}</select></div>
-      <div class="form-group"><label>Description</label><input type="text" id="ef-desc" value="${entry.desc||''}"></div>
+      <div class="form-group"><label>Description</label><input type="text" id="ef-desc" value="${esc(entry.desc)}"></div>
       <div class="form-group"><label>Cost (฿)</label><input type="number" id="ef-cost" value="${entry.cost||''}" inputmode="numeric"></div>`;
   } else if(type==='interval') {
     html=`
-      <div class="form-group"><label>Service Name</label><input type="text" id="ef-type" value="${entry.type||''}"></div>
+      <div class="form-group"><label>Service Name</label><input type="text" id="ef-type" value="${esc(entry.type)}"></div>
       <div class="form-group"><label>Interval (km)</label><input type="number" id="ef-intKM" value="${entry.intervalKM||''}" inputmode="numeric"></div>
       <div class="form-group"><label>Last Done at (km)</label><input type="number" id="ef-lastKM" value="${entry.lastKM||''}" inputmode="numeric"></div>`;
   } else {
     html=`
       <div class="form-group"><label>Date</label><input type="date" id="ef-date" value="${fmtVal(entry.date)}"></div>
       <div class="form-group"><label>KM</label><input type="number" id="ef-km" value="${entry.km}" inputmode="numeric"></div>
-      <div class="form-group"><label>Description</label><input type="text" id="ef-desc" value="${entry.desc||''}"></div>
+      <div class="form-group"><label>Description</label><input type="text" id="ef-desc" value="${esc(entry.desc)}"></div>
       <div class="row2">
         <div class="form-group"><label>Cost (฿)</label><input type="number" id="ef-cost" value="${entry.cost||''}" inputmode="numeric"></div>
-        <div class="form-group"><label>Shop</label><input type="text" id="ef-shop" value="${entry.shop||''}"></div>
+        <div class="form-group"><label>Shop</label><input type="text" id="ef-shop" value="${esc(entry.shop)}"></div>
       </div>`;
   }
   document.getElementById('editFormFields').innerHTML=html;
@@ -887,7 +889,16 @@ function clearIds(ids){ids.forEach(id=>{const el=document.getElementById(id);if(
 function fmtDate(d){if(!d)return'—';try{return new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'2-digit'});}catch{return String(d);}}
 function fmtDateShort(d){if(!d)return'';try{const dt=new Date(d);return(dt.getMonth()+1)+'/'+String(dt.getFullYear()).slice(2);}catch{return'';}}
 function fmtTime(d){if(!d)return'';return d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});}
-function fmtVal(v){if(!v)return'';try{return new Date(v).toISOString().split('T')[0];}catch{return String(v);}}
+function fmtVal(v){
+  if(!v)return'';
+  if(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v))return v;
+  try{
+    const d=new Date(v); if(isNaN(d))return String(v);
+    const p=x=>String(x).padStart(2,'0');
+    return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+  }catch{return String(v);}
+}
+function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),3000);}
 
 // ═══════════════════════════════════════════════════════════════════
