@@ -21,3 +21,15 @@ function accessError(e) {
   if (!want) return 'SECRET is not set in Script Properties';
   return e.parameter.s === want ? '' : 'Unauthorized';
 }
+
+// Columns of each tab. New columns are only ever added at the end.
+//   FullTank        TRUE/FALSE; empty = from before the tick existed (js/logic.js decides by litres)
+//   IntervalMonths  empty or 0 = by km only
+//   RepeatMonths    empty or 0 = once
+var HEADERS = {
+  FuelLog:          ['Date', 'KM', 'Liters', 'TotalPrice_THB', 'PricePerLiter_THB', 'FullTank'],
+  MaintenanceLog:   ['Date', 'KM', 'ServiceType', 'Description', 'Cost_THB'],
+  RepairLog:        ['Date', 'KM', 'Description', 'Cost_THB', 'Shop'],
+  ServiceIntervals: ['ServiceType', 'IntervalKM', 'LastServiceKM', 'IntervalMonths', 'LastServiceDate'],
+  Reminders:        ['Name', 'DueDate', 'RepeatMonths', 'Note']
+};

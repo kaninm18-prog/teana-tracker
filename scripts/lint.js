@@ -48,7 +48,8 @@ const APPS_SCRIPT = ['SpreadsheetApp', 'ContentService', 'Utilities', 'Propertie
 // Each part: { file, code, firstLine } — firstLine is where `code` starts inside `file`.
 function backendParts() {
   return fs.readdirSync(path.join(ROOT, 'src')).filter(f => f.endsWith('.gs')).sort()
-    .map(f => ({ file: 'src/' + f, code: read('src/' + f), firstLine: 1 }));
+    .map(f => ({ file: 'src/' + f, code: read('src/' + f), firstLine: 1 }))
+    .concat({ file: 'js/logic.js', code: read('js/logic.js'), firstLine: 1 });    // deployed with the backend
 }
 function frontendParts() {
   const html = read('index.html'), parts = [];
@@ -87,6 +88,7 @@ function lintGroup(name, parts, extraGlobals) {
 const results = [
   ...lintGroup('backend', backendParts(), APPS_SCRIPT),
   ...lintGroup('frontend', frontendParts(), globals.browser),
+  ...lintGroup('service-worker', [{ file: 'sw.js', code: read('sw.js'), firstLine: 1 }], globals.serviceworker),
 ].sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 
 let errors = 0, warnings = 0;

@@ -11,7 +11,7 @@ name: Deploy backend
 on:
   push:
     branches: [main]
-    paths: ['src/**', 'tests/**', 'scripts/**', 'package.json', 'package-lock.json', '.github/workflows/deploy-backend.yml']
+    paths: ['src/**', 'js/logic.js', 'tests/**', 'scripts/**', 'package.json', 'package-lock.json', '.github/workflows/deploy-backend.yml']
   workflow_dispatch:
 
 concurrency: deploy-backend
@@ -27,7 +27,7 @@ jobs:
           node-version: 22
 
       - name: Check the backend parses
-        run: cat src/*.gs > /tmp/backend.js && node --check /tmp/backend.js
+        run: cat src/*.gs js/logic.js > /tmp/backend.js && node --check /tmp/backend.js
 
       - name: Install tools
         run: npm ci
@@ -79,6 +79,7 @@ jobs:
           cd build
           rm -f *.js
           cp ../src/*.gs .
+          cp ../js/logic.js 90_logic.gs   # calculations shared with the app
           ls
           clasp push -f
 
