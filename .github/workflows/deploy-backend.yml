@@ -1,0 +1,92 @@
+# Tests the backend (src/*.gs), then deploys it to Google Apps Script and updates the EXISTING web-app deployment,
+# so the URL in the app's Settings never changes.
+#
+# One-time setup (repo Settings → Secrets and variables → Actions):
+#   Secret   CLASPRC_JSON   contents of ~/.clasprc.json after `clasp login` (clasp 2.4.2)
+#   Variable SCRIPT_ID      Apps Script → Project Settings → Script ID
+#   Secret   DEPLOYMENT_ID  Apps Script → Deploy → Manage deployments → Deployment ID (secret: it is the key to your data, keep it out of logs)
+# Also in Apps Script → Project Settings → Script Properties: SHEET_ID and SECRET (see src/00_config.gs)
+name: Deploy backend
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'tests/**', 'scripts/**', 'package.json', 'package-lock.json', '.github/workflows/deploy-backend.yml']
+  workflow_dispatch:
+
+concurrency: deploy-backend
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Check the backend parses
+        run: cat src/*.gs > /tmp/backend.js && node --check /tmp/backend.js
+
+      - name: Install tools
+        run: npm ci
+
+      - name: Lint (an error stops the deploy)
+        run: npm run lint
+
+      - name: Run tests (a failing test stops the deploy)
+        run: npm test
+
+      - name: Install clasp
+        run: npm install -g @google/clasp@2.4.2
+
+      - name: Sign in
+        env:
+          CLASPRC: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          test -n "$CLASPRC" || { echo "Secret CLASPRC_JSON is missing"; exit 1; }
+          printf '%s' "$CLASPRC" > ~/.clasprc.json
+
+      - name: Pull the live project (keeps its manifest, makes a backup)
+        env:
+          SCRIPT_ID: ${{ vars.SCRIPT_ID }}
+        run: |
+          test -n "$SCRIPT_ID" || { echo "Variable SCRIPT_ID is missing"; exit 1; }
+          mkdir build && cd build
+          printf '{"scriptId":"%s","rootDir":"."}' "$SCRIPT_ID" > .clasp.json
+          clasp pull
+          ls -la
+          # Only overwrite this app's own backend.
+          if ls *.html >/dev/null 2>&1 || ! grep -q "function doPost" *.js || ! grep -q "TEANA TRACKER" *.js; then
+            echo "This doesn't look like the Teana Tracker backend (check SCRIPT_ID) — stopping so nothing is overwritten."; exit 1
+          fi
+          # The old Code.gs kept these two in the code. Deploying would lose them, and the backup below is
+          # downloadable by others (public repo), so stop until they are out of the code. Never print the values.
+          node ../scripts/check-live-secrets.js *.js
+          grep -q '"webapp"' appsscript.json || { echo "appsscript.json has no web app settings — in Apps Script, Deploy → Manage deployments → make the deployment a Web app (Execute as: Me, Who has access: Anyone), then re-run."; exit 1; }
+          mkdir -p ../backup && cp *.js appsscript.json ../backup/
+
+      - name: Upload backup of the previous live code
+        uses: actions/upload-artifact@v5
+        with:
+          name: live-backend-before-${{ github.sha }}
+          path: backup/
+          retention-days: 90
+
+      - name: Push new code
+        run: |
+          cd build
+          rm -f *.js
+          cp ../src/*.gs .
+          ls
+          clasp push -f
+
+      - name: Update the existing deployment (same URL)
+        env:
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+        run: |
+          test -n "$DEPLOYMENT_ID" || { echo "Secret DEPLOYMENT_ID is missing"; exit 1; }
+          case "$DEPLOYMENT_ID" in AKfyc*AKfyc*) echo "DEPLOYMENT_ID looks pasted twice — check the secret"; exit 1;; esac
+          cd build
+          clasp deploy -i "$DEPLOYMENT_ID" -d "github ${GITHUB_SHA::7}"

@@ -1,129 +1,7 @@
-// ══════════════════════════════════════════════════════════════════════════
-//  TEANA TRACKER — Google Apps Script Backend
-//  1. Edit SHEET_ID and SECRET below
-//  2. Run setup() to create sheets
-//  3. Run importHistoricalData() and importFuelHistory() to load your old records
-//     (all three are safe to re-run: they only add what is missing)
-//  4. Deploy as Web App
-// ══════════════════════════════════════════════════════════════════════════
-
-var SHEET_ID = 'PASTE_YOUR_SHEET_ID_HERE';
-var SECRET   = 'PASTE_YOUR_SECRET_HERE';
-
-// ── READ endpoint ──────────────────────────────────────────────────────────
-function doGet(e) {
-  if (e.parameter.s !== SECRET) return res({ error: 'Unauthorized' });
-  var ss = SpreadsheetApp.openById(SHEET_ID);
-  var ws = ss.getSheetByName(e.parameter.sheet);
-  if (!ws) return res({ error: 'Sheet not found: ' + e.parameter.sheet });
-  return res({ data: ws.getDataRange().getValues() });
-}
-
-// ── WRITE endpoint ─────────────────────────────────────────────────────────
-function doPost(e) {
-  if (e.parameter.s !== SECRET) return res({ error: 'Unauthorized' });
-  var p  = JSON.parse(e.parameter.data);
-  var ss = SpreadsheetApp.openById(SHEET_ID);
-  var ws = ss.getSheetByName(p.sheet);
-  if (!ws) return res({ error: 'Sheet not found: ' + p.sheet });
-  if (p.action === 'append') {
-    ws.appendRow(p.row);
-    return res({ ok: true });
-  }
-  if (p.action === 'updateCell') {
-    ws.getRange(p.row, p.col).setValue(p.value);
-    return res({ ok: true });
-  }
-  if (p.action === 'updateRow') {
-    ws.getRange(p.row, 1, 1, p.values.length).setValues([p.values]);
-    return res({ ok: true });
-  }
-  if (p.action === 'deleteRow') {
-    ws.deleteRow(p.row);
-    return res({ ok: true });
-  }
-  return res({ error: 'Unknown action: ' + p.action });
-}
-
-function res(obj) {
-  return ContentService
-    .createTextOutput(JSON.stringify(obj))
-    .setMimeType(ContentService.MimeType.JSON);
-}
-
-// ── SETUP: Create any missing sheets ──────────────────────────────────────
-// Safe to re-run: a sheet that already has content is left untouched.
-// To reset a sheet, delete its tab and run this again.
-function setup() {
-  var ss = SpreadsheetApp.openById(SHEET_ID);
-  function makeSheet(name, headers, rows) {
-    var s = ss.getSheetByName(name);
-    if (!s) s = ss.insertSheet(name);
-    if (s.getLastRow() > 0) { Logger.log(name + ': already set up, left as is'); return; }
-    s.getRange(1, 1, 1, headers.length).setValues([headers])
-      .setBackground('#1565c0').setFontColor('#ffffff').setFontWeight('bold');
-    if (rows && rows.length)
-      s.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
-    s.setFrozenRows(1);
-  }
-  makeSheet('FuelLog',
-    ['Date', 'KM', 'Liters', 'TotalPrice_THB', 'PricePerLiter_THB']);
-  makeSheet('MaintenanceLog',
-    ['Date', 'KM', 'ServiceType', 'Description', 'Cost_THB']);
-  makeSheet('RepairLog',
-    ['Date', 'KM', 'Description', 'Cost_THB', 'Shop']);
-  makeSheet('ServiceIntervals',
-    ['ServiceType', 'IntervalKM', 'LastServiceKM'],
-    [
-      ['Oil Change',           5000,  72725],
-      ['Tire Rotation',       10000,  73702],
-      ['Brake Inspection',    20000,  63395],
-      ['Air Filter',          15000,  73702],
-      ['Engine Fluid Filter', 15000,  72725],
-      ['AC Clean',            50000,  72725],
-      ['Tire Change',         40000,  73702],
-      ['ล้างหัวฉีด',          15000,  72725],
-      ['Battery Change',      20000,  73702]
-    ]);
-  var def = ss.getSheetByName('Sheet1');
-  if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
-  Logger.log('Setup complete!');
-}
-
-// ── IMPORT HELPER: append only the rows a sheet does not have yet ─────────
-// keyCols are the 0-based columns that identify a record. Cost, liters and shop
-// are left out of the keys, so correcting them in the app does not cause a
-// duplicate. A record whose key was edited, or that was deleted, is added again.
-function appendMissing(ss, sheetName, rows, keyCols) {
-  var ws = ss.getSheetByName(sheetName);
-  if (!ws) { Logger.log(sheetName + ' sheet not found — run setup() first'); return; }
-  var tz = ss.getSpreadsheetTimeZone();
-  function keyOf(row) {
-    return JSON.stringify(keyCols.map(function(c) {
-      var v = row[c];
-      // Sheets turns 'yyyy-MM-dd' text into Date values
-      if (Object.prototype.toString.call(v) === '[object Date]')
-        return Utilities.formatDate(v, tz, 'yyyy-MM-dd');
-      return String(v).trim();
-    }));
-  }
-  var seen = {};
-  ws.getDataRange().getValues().slice(1).forEach(function(row) { seen[keyOf(row)] = true; });
-  var missing = rows.filter(function(row) { return !seen[keyOf(row)]; });
-  if (missing.length) {
-    var start = ws.getLastRow() + 1;
-    var extra = start + missing.length - 1 - ws.getMaxRows();
-    if (extra > 0) ws.insertRowsAfter(ws.getMaxRows(), extra);
-    ws.getRange(start, 1, missing.length, missing[0].length).setValues(missing);
-  }
-  Logger.log(sheetName + ': ' + missing.length + ' rows added, ' +
-    (rows.length - missing.length) + ' already present');
-}
-
 // ── IMPORT: Load historical data ───────────────────────────────────────────
 // Safe to re-run: existing rows are kept and only missing records are added.
 function importHistoricalData() {
-  var ss = SpreadsheetApp.openById(SHEET_ID);
+  var ss = SpreadsheetApp.openById(setting('SHEET_ID'));
 
   var fuelData = [
     ['2025-11-27', 73455, 43.64, 1600.0, 36.6636],
@@ -199,7 +77,7 @@ function importHistoricalData() {
 // ── IMPORT FUEL HISTORY: Load Fuel Tracking.xlsx records ──────────────────
 // Safe to re-run: existing rows are kept and only missing records are added.
 function importFuelHistory() {
-  var ss = SpreadsheetApp.openById(SHEET_ID);
+  var ss = SpreadsheetApp.openById(setting('SHEET_ID'));
 
   var rows = [
     ['2017-04-01', 725, 43.186, 1150.0, 26.629],
