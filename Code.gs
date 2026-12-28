@@ -1,8 +1,9 @@
 // ══════════════════════════════════════════════════════════════════════════
 //  TEANA TRACKER — Google Apps Script Backend
 //  1. Edit SHEET_ID and SECRET below
-//  2. Run setup() once to create sheets
-//  3. Run importHistoricalData() once to load your old records
+//  2. Run setup() to create sheets
+//  3. Run importHistoricalData() and importFuelHistory() to load your old records
+//     (all three are safe to re-run: they only add what is missing)
 //  4. Deploy as Web App
 // ══════════════════════════════════════════════════════════════════════════
 
@@ -50,13 +51,15 @@ function res(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-// ── SETUP: Run once to create all sheets ──────────────────────────────────
+// ── SETUP: Create any missing sheets ──────────────────────────────────────
+// Safe to re-run: a sheet that already has content is left untouched.
+// To reset a sheet, delete its tab and run this again.
 function setup() {
   var ss = SpreadsheetApp.openById(SHEET_ID);
   function makeSheet(name, headers, rows) {
     var s = ss.getSheetByName(name);
     if (!s) s = ss.insertSheet(name);
-    else s.clearContents();
+    if (s.getLastRow() > 0) { Logger.log(name + ': already set up, left as is'); return; }
     s.getRange(1, 1, 1, headers.length).setValues([headers])
       .setBackground('#1565c0').setFontColor('#ffffff').setFontWeight('bold');
     if (rows && rows.length)
@@ -83,11 +86,42 @@ function setup() {
       ['Battery Change',      20000,  73702]
     ]);
   var def = ss.getSheetByName('Sheet1');
-  if (def && ss.getSheets().length > 1) ss.deleteSheet(def);
+  if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
   Logger.log('Setup complete!');
 }
 
-// ── IMPORT: Run once to load all historical data ───────────────────────────
+// ── IMPORT HELPER: append only the rows a sheet does not have yet ─────────
+// keyCols are the 0-based columns that identify a record. Cost, liters and shop
+// are left out of the keys, so correcting them in the app does not cause a
+// duplicate. A record whose key was edited, or that was deleted, is added again.
+function appendMissing(ss, sheetName, rows, keyCols) {
+  var ws = ss.getSheetByName(sheetName);
+  if (!ws) { Logger.log(sheetName + ' sheet not found — run setup() first'); return; }
+  var tz = ss.getSpreadsheetTimeZone();
+  function keyOf(row) {
+    return JSON.stringify(keyCols.map(function(c) {
+      var v = row[c];
+      // Sheets turns 'yyyy-MM-dd' text into Date values
+      if (Object.prototype.toString.call(v) === '[object Date]')
+        return Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+      return String(v).trim();
+    }));
+  }
+  var seen = {};
+  ws.getDataRange().getValues().slice(1).forEach(function(row) { seen[keyOf(row)] = true; });
+  var missing = rows.filter(function(row) { return !seen[keyOf(row)]; });
+  if (missing.length) {
+    var start = ws.getLastRow() + 1;
+    var extra = start + missing.length - 1 - ws.getMaxRows();
+    if (extra > 0) ws.insertRowsAfter(ws.getMaxRows(), extra);
+    ws.getRange(start, 1, missing.length, missing[0].length).setValues(missing);
+  }
+  Logger.log(sheetName + ': ' + missing.length + ' rows added, ' +
+    (rows.length - missing.length) + ' already present');
+}
+
+// ── IMPORT: Load historical data ───────────────────────────────────────────
+// Safe to re-run: existing rows are kept and only missing records are added.
 function importHistoricalData() {
   var ss = SpreadsheetApp.openById(SHEET_ID);
 
@@ -155,31 +189,17 @@ function importHistoricalData() {
     ['2022-08-26', 55910, 'รถยกไปศูนย์', 1700.0, '']
   ];
 
-  function appendAll(sheetName, rows) {
-    var ws = ss.getSheetByName(sheetName);
-    if (!ws) { Logger.log('Sheet not found: ' + sheetName); return; }
-    // Clear existing data rows (keep header)
-    var last = ws.getLastRow();
-    if (last > 1) ws.getRange(2, 1, last - 1, ws.getLastColumn()).clearContent();
-    // Write all rows at once
-    if (rows.length > 0)
-      ws.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
-    Logger.log(sheetName + ': ' + rows.length + ' rows imported');
-  }
-
-  appendAll('FuelLog', fuelData);
-  appendAll('MaintenanceLog', maintData);
-  appendAll('RepairLog', repairData);
+  appendMissing(ss, 'FuelLog', fuelData, [0, 1]);              // date, km
+  appendMissing(ss, 'MaintenanceLog', maintData, [0, 1, 2, 3]); // date, km, type, description
+  appendMissing(ss, 'RepairLog', repairData, [0, 1, 2]);        // date, km, description
 
   Logger.log('✅ Import complete!');
 }
 
-// ── IMPORT FUEL HISTORY: Run once to load Fuel Tracking.xlsx records ──────
-// This APPENDS historical records — safe to run even if FuelLog already has data.
+// ── IMPORT FUEL HISTORY: Load Fuel Tracking.xlsx records ──────────────────
+// Safe to re-run: existing rows are kept and only missing records are added.
 function importFuelHistory() {
   var ss = SpreadsheetApp.openById(SHEET_ID);
-  var ws = ss.getSheetByName('FuelLog');
-  if (!ws) { Logger.log('FuelLog sheet not found — run setup() first'); return; }
 
   var rows = [
     ['2017-04-01', 725, 43.186, 1150.0, 26.629],
@@ -318,6 +338,5 @@ function importFuelHistory() {
     ['2023-08-27', 62299, 50.0, 1980.0, 39.6]
   ];
 
-  rows.forEach(function(row) { ws.appendRow(row); });
-  Logger.log('✅ Imported ' + rows.length + ' historical fuel entries into FuelLog');
+  appendMissing(ss, 'FuelLog', rows, [0, 1]); // date, km
 }
