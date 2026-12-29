@@ -13,14 +13,11 @@ function setup() {
       s.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
     s.setFrozenRows(1);
   }
-  makeSheet('FuelLog',
-    ['Date', 'KM', 'Liters', 'TotalPrice_THB', 'PricePerLiter_THB']);
-  makeSheet('MaintenanceLog',
-    ['Date', 'KM', 'ServiceType', 'Description', 'Cost_THB']);
-  makeSheet('RepairLog',
-    ['Date', 'KM', 'Description', 'Cost_THB', 'Shop']);
-  makeSheet('ServiceIntervals',
-    ['ServiceType', 'IntervalKM', 'LastServiceKM'],
+  makeSheet('FuelLog', HEADERS.FuelLog);
+  makeSheet('MaintenanceLog', HEADERS.MaintenanceLog);
+  makeSheet('RepairLog', HEADERS.RepairLog);
+  makeSheet('Reminders', HEADERS.Reminders);
+  makeSheet('ServiceIntervals', HEADERS.ServiceIntervals.slice(0, 3),
     [
       ['Oil Change',           5000,  72725],
       ['Tire Rotation',       10000,  73702],
@@ -32,9 +29,32 @@ function setup() {
       ['ล้างหัวฉีด',          15000,  72725],
       ['Battery Change',      20000,  73702]
     ]);
+  addNewColumns(ss);
   var def = ss.getSheetByName('Sheet1');
   if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
   Logger.log('Setup complete!');
+}
+
+// ── UPGRADE: add tabs and columns that came after the sheet was first set up ──
+// Runs by itself when the app syncs. Only fills empty header cells, never touches data.
+function addNewColumns(ss) {
+  function style(range) { range.setBackground('#1565c0').setFontColor('#ffffff').setFontWeight('bold'); }
+  if (!ss.getSheetByName('Reminders')) {
+    var r = ss.insertSheet('Reminders');
+    style(r.getRange(1, 1, 1, HEADERS.Reminders.length).setValues([HEADERS.Reminders]));
+    r.setFrozenRows(1);
+  }
+  Object.keys(HEADERS).forEach(function(name) {
+    var ws = ss.getSheetByName(name), want = HEADERS[name];
+    if (!ws || ws.getLastRow() === 0) return;
+    if (ws.getMaxColumns() < want.length) ws.insertColumnsAfter(ws.getMaxColumns(), want.length - ws.getMaxColumns());
+    var have = ws.getRange(1, 1, 1, want.length).getValues()[0];
+    want.forEach(function(h, i) {
+      if (have[i] === h) return;
+      if (have[i] !== '') throw new Error(name + ': column ' + (i + 1) + ' should be "' + h + '" but is "' + have[i] + '" — move that column to the right');
+      style(ws.getRange(1, i + 1, 1, 1).setValues([[h]]));
+    });
+  });
 }
 
 // ── IMPORT HELPER: append only the rows a sheet does not have yet ─────────
